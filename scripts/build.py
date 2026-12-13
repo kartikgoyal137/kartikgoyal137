@@ -10,7 +10,6 @@ in a dark and a light variant, using the palette from kartikgoyal.org.
 
 Edit the content tables at the bottom of the file, rerun, commit assets/.
 """
-import random
 import urllib.request
 from pathlib import Path
 
@@ -23,8 +22,6 @@ OUT = ROOT / "assets"
 FONTS = Path(__file__).resolve().parent / ".fonts"
 GF = "https://raw.githubusercontent.com/google/fonts/main/ofl/"
 FONT_URLS = {
-    "bricolage.ttf": GF + "bricolagegrotesque/BricolageGrotesque%5Bopsz,wdth,wght%5D.ttf",
-    "plexsans.ttf": GF + "ibmplexsans/IBMPlexSans%5Bwdth,wght%5D.ttf",
     "plexmono.ttf": GF + "ibmplexmono/IBMPlexMono-Regular.ttf",
     "plexmono-medium.ttf": GF + "ibmplexmono/IBMPlexMono-Medium.ttf",
 }
@@ -32,13 +29,11 @@ FONT_URLS = {
 THEMES = {
     "dark": dict(
         bg="#0b1426", fg="#eef2f6", muted="#8a97ab", surface="#111d33",
-        border="#1f2d47", accent="#7fe3b8", glow="#7fe3b8", glow_op=0.17,
-        star="#dbe7f7", star_op=1.0,
+        border="#1f2d47", accent="#7fe3b8",
     ),
     "light": dict(
         bg="#f2efea", fg="#1c2119", muted="#6a6e64", surface="#f8f6f2",
-        border="#dcd8cf", accent="#07794a", glow="#07794a", glow_op=0.10,
-        star="#1c2119", star_op=0.45,
+        border="#dcd8cf", accent="#07794a",
     ),
 }
 
@@ -65,16 +60,12 @@ def _face(file, **variations):
     return _faces[key]
 
 
-def display(size):  # Bricolage Grotesque as set on the site: wdth 85, semibold
-    return _face("bricolage.ttf", wdth=85, wght=600, opsz=max(12, min(96, size)))
-
-
-def sans(size, weight=400):
-    return _face("plexsans.ttf", wght=weight, wdth=100)
-
-
 def mono(size, weight=400):
     return _face("plexmono-medium.ttf" if weight >= 500 else "plexmono.ttf")
+
+
+def mono_medium(size):
+    return mono(size, 500)
 
 
 def _n(v):
@@ -107,7 +98,9 @@ def width(s, face, size, tracking=0.0):
     return glyphs(s, face, size, tracking)[1]
 
 
-def text(s, face, size, x, y, fill, tracking=0.0, anchor="start", opacity=None):
+def text(s, face, size, x, y, fill, tracking=0.0, anchor="start", opacity=None, weight=400):
+    if weight >= 500:
+        face = mono_medium
     gl, w = glyphs(s, face, size, tracking)
     if anchor == "end":
         x -= w
@@ -137,64 +130,65 @@ def svg(w, h, body, label):
 # ---------------------------------------------------------------- assets
 
 
-def hero(t, theme):
-    h = 312
-    rnd = random.Random(11)
-    stars = []
-    for i in range(90):
-        x, y = rnd.uniform(8, W - 8), rnd.uniform(8, h - 8)
-        r = rnd.choice([0.6, 0.7, 0.8, 0.9, 1.1, 1.4])
-        op = round(rnd.uniform(0.18, 0.7) * t["star_op"], 2)
-        tw = ""
-        if i % 6 == 0:
-            tw = f' class="tw" style="animation-delay:-{rnd.uniform(0, 5):.1f}s"'
-        stars.append(f'<circle cx="{_n(x)}" cy="{_n(y)}" r="{r}" opacity="{op}"{tw}/>')
-
-    size, x0 = 58, 48
-    lines = [
-        text("Hi, I’m Kartik", display, size, x0, 96, t["fg"], tracking=-0.02),
-        text("and I work on", display, size, x0, 153, t["muted"], tracking=-0.02),
+def terminal(t, theme):
+    """A terminal window that types two commands, once, then leaves a blinking cursor."""
+    size, lh, x0, bar = 16, 27, 34, 44
+    cw = width("0", mono, size)  # Plex Mono is fixed-pitch
+    dt = 0.055  # seconds per typed character
+    blocks = [
+        ("whoami", "kartik goyal, third-year at IIT Roorkee", t["muted"]),
+        ("cat focus.txt", "post training · inference · systems · low latency", t["accent"]),
     ]
-    words = ["post training", "inference", "systems", "low latency"]
-    hold = 3.0
-    rot = []
-    for wi, word in enumerate(words):
-        gl, _ = glyphs(word, display, size, tracking=-0.02)
-        for gi, (d, _) in enumerate(gl):
-            rot.append(
-                f'<g transform="translate({x0} 210)"><path class="w w{wi}" '
-                f'style="animation-delay:{wi * hold + gi * 0.035:.3f}s" d="{d}"/></g>'
-            )
-    total = hold * len(words)
-    p = 100 / len(words)  # share of the cycle each word owns
-    css = (
-        f".w{{fill:{t['accent']};opacity:0;animation:w {total}s cubic-bezier(.2,.7,.2,1) infinite both}}"
-        f"@keyframes w{{0%{{opacity:0;transform:translateY(16px)}}"
-        f"{p * 0.16:.1f}%,{p * 0.84:.1f}%{{opacity:1;transform:translateY(0)}}"
-        f"{p:.1f}%,100%{{opacity:0;transform:translateY(-12px)}}}}"
-        ".tw{animation:tw 5s ease-in-out infinite}"
-        "@keyframes tw{50%{opacity:.08}}"
-        "@media (prefers-reduced-motion:reduce){.w,.tw{animation:none}.w0{opacity:1}}"
+    parts, css = [], []
+    y, clock = bar + 42, 0.7
+    for i, (cmd, out, colour) in enumerate(blocks):
+        cx = x0 + 2 * cw  # commands start after "$ "
+        parts.append(f'<g class="o" style="animation-delay:{clock - 0.25:.2f}s">'
+                     + text("$", mono, size, x0, y, t["accent"], weight=500) + "</g>")
+        for d, gx in glyphs(cmd, mono, size)[0]:
+            at = clock + (round(gx / cw) + 1) * dt
+            parts.append(f'<path class="k" style="animation-delay:{at:.3f}s" '
+                         f'transform="translate({_n(cx)} {y})" fill="{t["fg"]}" d="{d}"/>')
+        typing = len(cmd) * dt
+        css.append(f"@keyframes m{i}{{to{{transform:translateX({_n(len(cmd) * cw)}px)}}}}")
+        parts.append(
+            f'<g transform="translate({_n(cx)} {y - 14})"><rect class="c" width="{_n(cw)}" height="18" '
+            f'fill="{t["accent"]}" style="animation:m{i} {typing:.3f}s steps({len(cmd)}) {clock:.2f}s forwards,'
+            f'v {typing + 0.3:.3f}s linear {clock - 0.25:.2f}s forwards"/></g>'
+        )
+        clock += typing + 0.3
+        parts.append(f'<g class="o" style="animation-delay:{clock:.2f}s">'
+                     + text(out, mono, size, x0, y + lh, colour) + "</g>")
+        clock += 0.75
+        y += 2 * lh + 10
+    parts.append(
+        f'<g class="o" style="animation-delay:{clock - 0.25:.2f}s">'
+        + text("$", mono, size, x0, y, t["accent"], weight=500)
+        + f'<rect class="b" x="{_n(x0 + 2 * cw)}" y="{y - 14}" width="{_n(cw)}" height="18" fill="{t["accent"]}"/></g>'
     )
+    h = y + 30
+    css = (
+        ".k,.o,.c{opacity:0}"
+        ".k{animation:on .01s linear forwards}"
+        ".o{animation:on .3s ease-out forwards}"
+        ".b{animation:bl 1.1s steps(1) infinite}"
+        "@keyframes on{to{opacity:1}}"
+        "@keyframes v{0%,99%{opacity:1}100%{opacity:0}}"
+        "@keyframes bl{50%{opacity:0}}"
+        + "".join(css)
+        + "@media (prefers-reduced-motion:reduce){.k,.o{animation:none;opacity:1}.c,.b{animation:none}}"
+    )
+    dots = "".join(f'<circle cx="{26 + 20 * i}" cy="{bar / 2}" r="5.5" fill="{t["border"]}"/>' for i in range(3))
     body = (
         f"<style>{css}</style>"
-        f'<defs><radialGradient id="g" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" '
-        f'gradientTransform="translate(170 90) scale(420 300)">'
-        f'<stop offset="0" stop-color="{t["glow"]}" stop-opacity="{t["glow_op"]}"/>'
-        f'<stop offset="1" stop-color="{t["glow"]}" stop-opacity="0"/></radialGradient></defs>'
-        f'<rect width="{W}" height="{h}" rx="20" fill="{t["bg"]}"/>'
-        f'<rect width="{W}" height="{h}" rx="20" fill="url(#g)"/>'
-        f'<g fill="{t["star"]}">{"".join(stars)}</g>'
-        + "".join(lines)
-        + "".join(rot)
-        + f'<rect x="{x0}" y="250" width="{W - 2 * x0}" height="1" fill="{t["border"]}"/>'
-        + text("Third-year at IIT Roorkee. Incoming intern at NK Securities Research.",
-               sans, 15.5, x0, 282, t["muted"])
-        + text("kartikgoyal.org", mono, 14, W - x0 - 16, 282, t["accent"], anchor="end")
-        + arrow(W - x0 - 9, 281, 8, t["accent"])
+        f'<rect x=".5" y=".5" width="{W - 1}" height="{h - 1}" rx="14" fill="{t["bg"]}" stroke="{t["border"]}"/>'
+        f'<path d="M.5 {bar}V14.5a14 14 0 0 1 14-14H{W - 14.5}a14 14 0 0 1 14 14V{bar}z" '
+        f'fill="{t["surface"]}" stroke="{t["border"]}"/>'
+        + dots
+        + text("kartik@github: ~", mono, 13, W / 2, bar / 2 + 4.5, t["muted"], anchor="middle")
+        + "".join(parts)
     )
-    label = ("Hi, I'm Kartik and I work on post training, inference, systems and low latency. "
-             "Third-year at IIT Roorkee. Incoming intern at NK Securities Research.")
+    label = "Terminal: " + " ".join(f"$ {c} → {o}." for c, o, _ in blocks)
     return svg(W, h, body, label)
 
 
@@ -219,7 +213,7 @@ PILLS = {"website": "kartikgoyal.org", "blog": "Blog", "linkedin": "LinkedIn", "
 def main():
     OUT.mkdir(exist_ok=True)
     for theme, t in THEMES.items():
-        files = {"hero": hero(t, theme)}
+        files = {"terminal": terminal(t, theme)}
         files |= {f"pill-{k}": pill(t, theme, v) for k, v in PILLS.items()}
         for name, content in files.items():
             (OUT / f"{name}-{theme}.svg").write_text(content)
