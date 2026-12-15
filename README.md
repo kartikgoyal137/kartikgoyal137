@@ -8,7 +8,3 @@
   <a href="https://linkedin.com/in/kartik-goyal-338783316/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/pill-linkedin-dark.svg"><img src="assets/pill-linkedin-light.svg" alt="LinkedIn" height="36"></picture></a>
   <a href="mailto:contact@kartikgoyal.org"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/pill-email-dark.svg"><img src="assets/pill-email-light.svg" alt="Email" height="36"></picture></a>
 </p>
-
-<br>
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/kartikgoyal137/kartikgoyal137/output/snake-dark.svg"><img src="https://raw.githubusercontent.com/kartikgoyal137/kartikgoyal137/output/snake-light.svg" alt="Contribution graph" width="100%"></picture>
